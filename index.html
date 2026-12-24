@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ptngxcstgcpfafruhuvv.supabase.co; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calificación de Flota | Newtrans</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./supabase.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">N</span> NEWTRANS</div>
+      <span class="top-divider" aria-hidden="true"></span>
+      <span class="top-title">Calificación de flota</span>
+      <a class="local" href="https://mbravont.github.io/sgc-newtrans/" target="_blank" rel="noopener">Ir al SGC</a>
+      <span class="local">Cuenta SGC</span>
+    </div>
+  </header>
+  <div id="account" class="wrap actions small" hidden><span id="account-name"></span><button id="logout" class="btn" type="button">Salir</button></div>
+  <p id="connection" class="connection" role="status">Comprobando conexión con el portal…</p>
+  <main id="app" class="wrap"><p>Cargando expediente…</p></main>
+  <footer class="wrap footer">Newtrans · Sistema de Gestión de Calidad</footer>
+  <div id="notice" class="notice" role="status" hidden></div>
+</body>
+</html>
