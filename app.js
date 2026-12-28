@@ -6,7 +6,9 @@ const reportLink = (plate) => `<a class="btn" href="/registro-terreno?patente=${
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const seasons = { verano: 'Verano 2026/2027', invierno: 'Invierno 2027' };
+const seasons = () => Object.fromEntries(dossier.items.map((item) => [item.season, item.label]));
+const required = (item) => dossier.items.find((entry) => entry.id === item.requiere);
+const stageName = (id) => id.replace(/^([a-z]+)(\d*)-(\w+)$/, '$3 $1 $2').trim().toUpperCase();
 const statuses = { borrador: 'Borrador', 'en-ejecucion': 'En ejecución', 'en-revision': 'En revisión', aprobado: 'Aprobado' };
 const results = { 'sin-evaluar': 'Sin evaluar', conforme: 'Conforme', 'no-conforme': 'No conforme' };
 const kinds = { temperatura: 'Registro de temperatura', certificado: 'Certificado de calibración', foto: 'Fotografía', otra: 'Otra evidencia' };
@@ -66,7 +68,7 @@ function mobileAccess(mobile) {
 }
 function fleetDashboard() {
   app.innerHTML = `<section class="hero detail-hero"><span class="eyebrow">Sistema de Gestión de Calidad</span>
-    <h1 id="title">Calificación de flota</h1><p>${fleet.vehiculos.length} patentes · Verano 2026/2027 e invierno 2027</p></section>
+    <h1 id="title">Calificación de flota</h1><p>${fleet.vehiculos.length} patentes · Temporadas en curso y anteriores</p></section>
     ${fleet.cuenta ? '' : fleet.mobile ? mobileAccess(fleet.mobile) : '<p class="panel hint">En el notebook, inicia con «Iniciar portal en red privada.cmd» para habilitar el celular en la misma red.</p>'}
     <section id="pending" class="panel" role="status" hidden></section>
     <section class="panel" aria-labelledby="fleet-title">
@@ -86,7 +88,7 @@ function fleetDashboard() {
     document.querySelector('#fleet-rows').innerHTML = vehicles.length ? vehicles.map((item) =>
       `<a class="fleet-row" href="${plateHash(item.patente)}"><strong>${escape(item.patente)}</strong>
       <span>${escape([item.marca, item.modelo].filter(Boolean).join(' '))}</span>
-      <span class="small muted">${escape(item.zona)} · ${item.danado ? '<strong>Expediente dañado: avisa a soporte</strong>' : `${item.aprobados}/5 etapas aprobadas`}</span></a>`).join('')
+      <span class="small muted">${escape(item.zona)} · ${item.danado ? '<strong>Expediente dañado: avisa a soporte</strong>' : `${item.aprobados}/${fleet.etapas} etapas aprobadas`}</span></a>`).join('')
       : '<p class="hint">No hay patentes que coincidan con la búsqueda.</p>';
   };
   search.addEventListener('input', renderRows);
@@ -103,7 +105,7 @@ async function showPending() {
     <ul>${keys.map((key) => {
       const [plate, stage, test] = key.split('/');
       const count = files.filter((file) => file === key).length;
-      return `<li><a href="${plateHash(plate, stage, test)}">${escape(plate)} · ${escape(stage.replace('-', ' ').toUpperCase())} · Prueba ${escape(test)}</a>${count ? ` · ${count} archivo(s)` : ''}</li>`;
+      return `<li><a href="${plateHash(plate, stage, test)}">${escape(plate)} · ${escape(stageName(stage))} · Prueba ${escape(test)}</a>${count ? ` · ${count} archivo(s)` : ''}</li>`;
     }).join('')}</ul>`;
 }
 function card(item) {
@@ -125,7 +127,7 @@ function gantt(items) {
   const iso = (time) => new Date(time).toISOString().slice(0, 10);
   return `<div class="schedule"><div class="gantt-header"><span>Etapa</span><div class="axis"><span>${showDate(iso(first))}</span><span>${showDate(iso(last))}</span></div></div>
   ${items.map((item) => {
-    const label = `${item.type} · ${item.season === 'verano' ? 'Verano' : 'Invierno'}`;
+    const label = `${item.type} · ${item.label}`;
     const start = Date.parse(item.plannedStart);
     const end = Date.parse(item.plannedEnd);
     if (!Number.isFinite(start) || !Number.isFinite(end)) return `<div class="gantt-row"><a class="gantt-label" href="${stageLink(item.id)}">${label}</a><span class="muted small">Sin período completo</span></div>`;
@@ -139,13 +141,13 @@ function dashboard() {
   const visible = dossier.items.filter((item) => selection === 'todas' || item.season === selection);
   app.innerHTML = `<a class="btn back" href="#">Volver a la flota</a><section class="hero" aria-labelledby="title"><div class="hero-inner"><div>
     <span class="eyebrow">Expediente de vehículo</span><h1 id="title">${dossier.patente}</h1>
-    <p>Calificación de flota · Verano 2026/2027 e invierno 2027</p></div>
+    <p>Calificación de flota · Temporadas en curso y anteriores</p></div>
     <div class="progress"><strong>${done} de ${dossier.items.length} etapas aprobadas</strong><progress aria-label="Etapas aprobadas" value="${done}" max="${dossier.items.length}"></progress></div></div></section>
     <section class="stats" aria-label="Resumen por estado">${Object.entries(statuses).map(([key, label]) =>
       `<div class="stat"><span>${label}</span><strong>${dossier.items.filter((item) => item.status === key).length}</strong></div>`).join('')}</section>
     <div class="section-top"><div><h2>Protocolos del expediente</h2><p class="muted small">Gestiona cada etapa y sus evidencias.</p></div>
-    <label class="filter">Temporada <select id="season-filter">${option('todas', 'Todas', selection)}${Object.entries(seasons).map(([id, label]) => option(id, label, selection)).join('')}</select></label></div>
-    ${Object.entries(seasons).filter(([id]) => selection === 'todas' || id === selection).map(([id, label]) => {
+    <label class="filter">Temporada <select id="season-filter">${option('todas', 'Todas', selection)}${Object.entries(seasons()).map(([id, label]) => option(id, label, selection)).join('')}</select></label></div>
+    ${Object.entries(seasons()).filter(([id]) => selection === 'todas' || id === selection).map(([id, label]) => {
       const group = visible.filter((item) => item.season === id);
       return `<section class="season"><h3>${label}<span class="season-count">${group.length} etapas</span></h3><div class="cards">${group.map(card).join('')}</div></section>`;
     }).join('')}
@@ -200,11 +202,12 @@ function detail(item) {
     ${entry.cambios?.length ? `<details class="small"><summary>${entry.cambios.length} cambio(s)</summary><ul>${entry.cambios.map((change) => `<li>${escape(change.campo)}: «${escape(change.antes)}» → «${escape(change.despues)}»</li>`).join('')}</ul></details>` : ''}</li>`).join('')}</ol>`
     : '<p class="hint">El historial se completa al registrar actividades.</p>';
   app.innerHTML = `<a class="btn back" href="${plateHash(plate)}">Volver al expediente</a>
-    <section class="hero detail-hero"><div class="hero-inner"><div><span class="eyebrow">${dossier.patente} · ${seasons[item.season]} · ${item.type}</span>
+    <section class="hero detail-hero"><div class="hero-inner"><div><span class="eyebrow">${dossier.patente} · ${item.label} · ${item.type}</span>
     <h1 id="title">${item.title}</h1><p>${item.code}</p>${badge(item.status)}${resultBadge(item.result)}</div>${word(item)}</div></section>
     ${item.integro ? '' : '<p class="panel" role="alert"><strong>Los datos de esta etapa no coinciden con su historial.</strong> El archivo se modificó fuera del portal. No se puede guardar hasta que Calidad lo revise.</p>'}
-    ${item.requiere && dossier.items.find((entry) => entry.id === item.requiere).status !== 'aprobado' ? `<p class="panel hint">Para iniciar esta etapa debe estar aprobada la etapa ${item.requiere.replace('-', ' ').toUpperCase()}.</p>` : ''}
+    ${item.requiere && required(item).status !== 'aprobado' ? `<p class="panel hint">Para ${item.past ? 'enviar a revisión' : 'iniciar'} esta etapa debe estar aprobada la etapa ${required(item).type} ${required(item).label}.</p>` : ''}
     ${item.id === 'verano-iq' ? `<section class="panel"><div class="flex"><h2>Visita a terreno</h2>${visitLink()}</div></section>` : ''}
+    ${item.past ? '<p class="panel hint"><strong>Registro retrospectivo.</strong> Ingresa la fecha real en que se hizo cada prueba y adjunta su respaldo original. El historial guarda, sin que se pueda editar, quién ingresa cada dato y la fecha y hora de ingreso.</p>' : ''}
     ${testList(item, stageLink)}
     <div class="detail-grid"><div><section class="panel"><h2>Datos de la etapa</h2>
     <p class="hint">${editable ? 'Registra la planificación. El resultado técnico de la etapa se obtiene de las pruebas.' : 'Los datos están cerrados a edición en este estado.'}</p>
@@ -288,7 +291,7 @@ function renderVisit(item) {
     </article>`;
   }).join('');
   app.innerHTML = `<a class="btn back" href="${stageLink(item.id)}">Volver al IQ de verano</a>
-    <section class="hero detail-hero"><span class="eyebrow">${dossier.patente} · ${seasons[item.season]}</span>
+    <section class="hero detail-hero"><span class="eyebrow">${dossier.patente} · ${item.label}</span>
       <h1 id="title">Checklist de terreno</h1><p>${pending} de ${tests.length} pruebas pendientes.</p>
       <p>Consulta los respaldos disponibles y guarda en cada prueba las fotos, mediciones y documentos pendientes. Registra la fecha real de cada captura y el período que respalda cada documento. Marca el cumplimiento después de verificar la evidencia aplicable.</p></section>
     ${mobileAccess(dossier.mobile)}
@@ -345,7 +348,7 @@ function route() {
   if (/^[A-Z0-9]{4}-[A-Z0-9]{2}$/.test(first)) {
     return { plate: first, stageId: parts[0], testId: parts[1] };
   }
-  if (/^(verano|invierno)-(iq|oq|pq)$/.test(first)) return { plate: pilot, stageId: first, testId: parts[0] };
+  if (/^(verano|invierno)\d*-(iq|oq|pq)$/.test(first)) return { plate: pilot, stageId: first, testId: parts[0] };
   return { plate: first };
 }
 function render(navigate = true) {
@@ -355,7 +358,7 @@ function render(navigate = true) {
   if (item && test) {
     const plate = dossier.patente;
     renderTest({ app, item, test, plate, stageLink, endpoint: (action) => stageEndpoint(item, action, plate),
-      season: seasons[item.season], field, option, escape, api, post, message, word, moment, kinds, showDate, account: dossier.cuenta });
+      season: item.label, field, option, escape, api, post, message, word, moment, kinds, showDate, account: dossier.cuenta });
   }
   else if (item?.id === 'verano-iq' && testId === 'visita') renderVisit(item);
   else if (item) detail(item);
