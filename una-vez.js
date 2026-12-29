@@ -53,7 +53,7 @@ export function known({ items, item, test, vehicle }) {
   const add = (field, value, from) => { if (value && !out[field]) out[field] = [value, from]; };
   for (const [target, source, field] of earlier[`${type} ${test.id}`] || []) {
     const [stage, id] = source.split(' ');
-    const origin = items.find((entry) => entry.id === `${stage === 'iq' ? 'verano' : season}${year}-${stage}`);
+    const origin = items.find((entry) => entry.id === `${season}${year}-${stage}`) || items.find((entry) => entry.id === `verano${year}-${stage}`);
     add(name(target), read(origin?.records[id], name(field)), `${origin?.type} ${id}`);
   }
   for (const key of test.limits || []) for (const other of item.tests) {
