@@ -357,7 +357,7 @@ function render(navigate = true) {
   const test = item?.tests.find((entry) => entry.id === testId);
   if (item && test) {
     const plate = dossier.patente;
-    renderTest({ app, item, test, plate, stageLink, endpoint: (action) => stageEndpoint(item, action, plate),
+    renderTest({ app, items: dossier.items, vehicle: dossier, item, test, plate, stageLink, endpoint: (action) => stageEndpoint(item, action, plate),
       season: item.label, field, option, escape, api, post, message, word, moment, kinds, showDate, account: dossier.cuenta });
   }
   else if (item?.id === 'verano-iq' && testId === 'visita') renderVisit(item);

@@ -1,5 +1,6 @@
 import { showImages } from './sesion.js';
 import { draftKey, rememberForm, pendingFiles, queueFiles, sendFiles } from './campo.js';
+import { fillOnce } from './una-vez.js';
 
 const outcomes = {
   pendiente: 'Pendiente', conforme: 'Conforme', 'no-conforme': 'No conforme',
@@ -24,7 +25,7 @@ export function testList(item, stageLink) {
     ${status(item.records[test.id]?.result)}</li>`).join('')}</ul></section>`;
 }
 
-export function renderTest({ app, item, test, plate, stageLink, endpoint, season, field, option, escape, api, post, message, word, moment, kinds, showDate, account }) {
+export function renderTest({ app, items, vehicle, item, test, plate, stageLink, endpoint, season, field, option, escape, api, post, message, word, moment, kinds, showDate, account }) {
   let record = item.records[test.id] || {};
   let evidence = item.evidence.filter((entry) => entry.testId === test.id);
   const editing = item.status === 'en-ejecucion';
@@ -93,6 +94,7 @@ export function renderTest({ app, item, test, plate, stageLink, endpoint, season
       ${draftParagraphs.map((line) => `<p>${escape(line)}</p>`).join('')}
       <a class="btn" href="${stageLink(item.id)}">Ver notas del OQ</a></section>` : ''}
     <nav class="actions field-shortcuts" aria-label="Secciones del registro"><a class="btn" href="#mediciones" data-section="mediciones">Mediciones</a><a class="btn" href="#verificaciones" data-section="verificaciones">Verificaciones</a><a class="btn" href="#resultado" data-section="resultado">Resultado</a><a class="btn" href="#evidencias" data-section="evidencia-prueba">Fotos y archivos</a></nav>
+    <p id="ya-ingresado" class="panel hint" role="status" hidden></p>
     <form id="execution-form" autocomplete="off">
       ${test.limits ? `<section class="panel"><h2>Límites aprobados para esta ejecución</h2>
         <p class="hint">Toma los valores de la especificación o protocolo aprobado y registra la referencia.</p>
@@ -144,6 +146,12 @@ export function renderTest({ app, item, test, plate, stageLink, endpoint, season
   const recovery = rememberForm(execution, localKey, record.revision, (text) => {
     if (execution.isConnected) app.querySelector('#saved-result').textContent = text;
   });
+  const sources = fillOnce(execution, { items, vehicle, item, test }, (record.result || 'pendiente') === 'pendiente');
+  if (sources.length) {
+    const notice = app.querySelector('#ya-ingresado');
+    notice.hidden = false;
+    notice.textContent = `Los campos en verde se llenaron con lo que ya habías ingresado en: ${sources.join(', ')}. Revísalos, corrige lo que haga falta y guarda.`;
+  }
   app.querySelector('#download-draft').addEventListener('click', () => recovery.download());
   const updateJustification = () => app.querySelectorAll('.check-row').forEach((row) => {
     row.querySelector('.check-justification label').hidden = row.querySelector('select').value !== 'no-aplica';

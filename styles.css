@@ -55,3 +55,4 @@ textarea{resize:vertical;min-height:70px}input:disabled,select:disabled,textarea
   .notice{bottom:175px;z-index:5}.check-row{overflow-wrap:anywhere}
   #test-proof .btn{width:100%}
 }
+input.ya-ingresado{background:#e9f7ee;border-color:#5aa877}
