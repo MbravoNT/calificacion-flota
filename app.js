@@ -26,7 +26,8 @@ const resultBadge = (result) => `<span class="pill r-${result}">${results[result
 const pilot = 'SHJT-73';
 const plateHash = (plate, ...parts) => `#${[plate, ...parts].join('/')}`;
 const withPlate = (url, plate) => `${url}?patente=${encodeURIComponent(plate)}`;
-const word = (item) => `<a class="btn" href="${withPlate(`/protocolos/${item.id}`, dossier.patente)}" download>Descargar Word</a>`;
+const word = (item) => { const url = withPlate(`/protocolos/${item.id}`, dossier.patente);
+  return `<a class="btn" href="${url}&lleno=1" download>Word con mis datos</a><a class="btn" href="${url}" download>Word en blanco</a>`; };
 const stageLink = (stageId, ...parts) => plateHash(dossier.patente, stageId, ...parts);
 const stageEndpoint = (item, action, plate = dossier.patente) => withPlate(`/etapas/${item.id}/${action}`, plate);
 const visitLink = () => `<a class="btn primary" href="${stageLink('verano-iq', 'visita')}">Checklist de terreno</a>`;
@@ -151,6 +152,7 @@ function dashboard() {
       const group = visible.filter((item) => item.season === id);
       return `<section class="season"><h3>${label}<span class="season-count">${group.length} etapas</span></h3><div class="cards">${group.map(card).join('')}</div></section>`;
     }).join('')}
+    <section class="panel"><h2>Documentos de la patente</h2><p class="hint">Las carpetas «Calificación IQ Y OQ» y «Calificación PQ», con sus documentos numerados.</p><a class="btn primary" href="${plateHash(dossier.patente, 'documentos')}">Abrir documentos</a></section>
     <section class="panel"><h2>Registro de la visita</h2><p class="hint">Descarga las mediciones, verificaciones y referencias guardadas para revisión.</p>${reportLink(dossier.patente)}</section>
     <section class="panel"><h2>Carta Gantt</h2>${gantt(visible)}</section>`;
   document.querySelector('#season-filter').addEventListener('change', (e) => {
@@ -342,6 +344,50 @@ function renderVisit(item) {
     if (item.status === 'borrador') await post(stageEndpoint(item, 'flujo', plate), { person: data.owner, action: 'iniciar' });
   }, 'Datos de la visita guardados en el portal.');
 }
+function renderDocuments(season) {
+  const plate = dossier.patente;
+  const hash = location.hash;
+  const list = dossier.documentos || [];
+  const current = list.find((entry) => entry.temporada === season) || list[0];
+  const writes = !dossier.cuenta || dossier.cuenta.registra;
+  const files = (entries) => entries.map((file) => `<li><a href="${file.ruta}" download>${escape(file.nombre)}</a>
+    ${file.fecha ? `<span class="small muted">${escape([file.detalle, file.persona, moment(file.fecha)].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('');
+  app.innerHTML = `<a class="btn back" href="${plateHash(plate)}">Volver al expediente</a>
+    <section class="hero detail-hero"><span class="eyebrow">${plate} · ${escape(current?.nombre || '')}</span><h1 id="title">Documentos de la patente</h1>
+      <p>Los archivos que adjuntas en cada prueba aparecen aquí en el documento que les corresponde.</p></section>
+    <section class="panel"><label class="field"><span>Temporada</span><select id="documents-season">${list.map((entry) => option(entry.temporada, entry.nombre, current.temporada)).join('')}</select></label>
+      ${writes && !dossier.cuenta ? field('Adjuntado por', '<input name="person" maxlength="100">') : ''}<p id="document-state" role="status"></p></section>
+    ${current ? current.carpetas.map((folder) => `<section class="panel"><h2>${escape(folder.nombre)}</h2><ul class="list documents">${folder.documentos.map((entry) => {
+      const stage = dossier.items.find((item) => item.id === entry.etapa);
+      const open = writes && ['borrador', 'en-ejecucion'].includes(stage.status);
+      return `<li><strong>${entry.numero} ${escape(entry.nombre)}</strong>
+        ${entry.archivos.length ? `<ul>${files(entry.archivos)}</ul>` : '<p class="small muted">Sin archivos</p>'}
+        ${open ? `<label class="field"><span class="small">Subir archivo</span><input type="file" multiple data-stage="${stage.id}" data-number="${entry.numero}" aria-label="Subir archivo a ${entry.numero} ${escape(entry.nombre)}"></label>` : ''}</li>`;
+    }).join('')}</ul>${folder.otros.length ? `<h3>Otros adjuntos</h3><ul>${files(folder.otros)}</ul>` : ''}</section>`).join('') : '<p class="panel hint">Conéctate para ver los documentos.</p>'}`;
+  document.querySelector('#documents-season').addEventListener('change', (event) => { location.hash = plateHash(plate, 'documentos', event.target.value); });
+  const state = document.querySelector('#document-state');
+  app.querySelectorAll('[data-number]').forEach((input) => input.addEventListener('change', async () => {
+    const person = dossier.cuenta?.nombre || app.querySelector('[name="person"]').value.trim();
+    const chosen = [...input.files];
+    const say = (text, error) => { state.textContent = text; message(text, error); };
+    if (!person) { input.value = ''; say('Indica quién adjunta los archivos.', true); return; }
+    app.querySelectorAll('[data-number]').forEach((other) => { other.disabled = true; });
+    try {
+      for (const file of chosen) if (!file.size || file.size > 25 * 1024 * 1024) throw new Error(`${file.name}: archivo vacío o mayor a 25 MB.`);
+      for (const [index, file] of chosen.entries()) {
+        state.textContent = `Enviando archivo ${index + 1} de ${chosen.length}…`;
+        const headers = Object.fromEntries(Object.entries({ 'X-File-Name': file.name, 'X-Evidence-Kind': file.type.startsWith('image/') ? 'foto' : 'otra',
+          'X-Person': person, 'X-Test-ID': 'doc ' + input.dataset.number }).map(([key, value]) => [key, encodeURIComponent(value)]));
+        await api(stageEndpoint({ id: input.dataset.stage }, 'evidencias', plate), { method: 'POST', headers, body: file });
+      }
+      message(`${chosen.length} archivo(s) guardado(s) en ${input.dataset.number}.`);
+    } catch (error) { say(error.message, true); }
+    const updated = await api(withPlate('/api/expediente', plate)).catch(() => null);
+    if (location.hash !== hash) return;
+    if (updated) { const text = state.textContent; dossier = updated; render(false); if (!text.startsWith('Enviando')) document.querySelector('#document-state').textContent = text; }
+    else app.querySelectorAll('[data-number]').forEach((other) => { other.disabled = false; });
+  }));
+}
 function route() {
   const [first, ...parts] = location.hash.slice(1).split('/');
   if (!first) return {};
@@ -361,6 +407,7 @@ function render(navigate = true) {
       season: item.label, field, option, escape, api, post, message, word, moment, kinds, showDate, account: dossier.cuenta });
   }
   else if (item?.id === 'verano-iq' && testId === 'visita') renderVisit(item);
+  else if (stageId === 'documentos') renderDocuments(testId);
   else if (item) detail(item);
   else dashboard();
   applyAccount(dossier.cuenta);
